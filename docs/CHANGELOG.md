@@ -1,5 +1,80 @@
 # CHANGELOG
 
+## 2026-12-04 — Import giá gốc (Cài đặt shop → Giá gốc → «Nhập file Excel»): modal báo lỗi từng SKU / báo thành công
+
+- Backend `StoreCostController::import` (tool_znak/backend, bản trong repo: `tool/app/Http/Controllers/StoreCostController.php`): ở chế độ `preview=true` giờ trả **200** kèm `data.errors[]` = `{row, sku, cost, effective_from, message}` cho MỌI dòng lỗi (SKU không có trong hệ thống/shop, SKU mapping mơ hồ, trùng SKU+ngày trong file, đã có giá gốc tại ngày đó) và `data.total`; không còn dừng ở lỗi đầu. Chế độ lưu thật (`preview=false`) vẫn trả 422 và không lưu gì nếu có lỗi (all-or-nothing, không đổi).
+- Frontend (`tool_fe/src/features/store-costs`): `cost-import-workbook.ts` thêm `checkCostImportRows`/`readCostWorkbookChecked` gom lỗi định dạng từng dòng (SKU sai dạng, giá, ngày, trùng) kèm số dòng Excel; `CostImportModal.tsx` gộp lỗi client + lỗi server, hiện bảng «Dòng / SKU / Giá gốc / Ngày / Lỗi», chặn nút xác nhận; khi sạch lỗi hiện «Đã kiểm tra N dòng, không có lỗi»; sau khi lưu hiện modal «Nhập giá gốc thành công — Đã nhập N mốc … Không có lỗi».
+- Đã kiểm chứng: `php artisan test` StoreCostImportTest + StoreCostBookTest (20 test, 252 assertion) pass cục bộ (đã sửa test preview từ 422 → 200 + errors); vitest `CostImportModal.test.tsx` 4/4 pass trên server (thêm test bảng lỗi + modal thành công); logic parser kiểm bằng tsx.
+- Chưa kiểm chứng: `cost-import-workbook.test.ts` và `store-costs.test.tsx` không chạy được trên server vì thiếu `exceljs` trong node_modules host (container build tự cài); chưa thử bằng file Excel thật trên giao diện; chuỗi mới chưa dịch ru/zh/en (rơi về tiếng Việt).
+- Deploy: ghi đè file trực tiếp trên server (backend + frontend `tool_znak`), reload php-fpm-82, `docker compose up -d --build` container `tool_fe`. Working tree trên server đang sửa chưa commit/push lên repo tool_znak (frontend: 4 file store-costs; backend: StoreCostController + StoreCostImportTest) — cần commit trước khi `git pull` lần sau.
+
+## 2026-12-03 — Soạn báo cáo tháng 11 (BC_t11_2026.docx) từ log phiên Claude
+
+- Tạo `~/Downloads/BC_t11_2026.docx` bằng cách sửa file mẫu `BC_t10_2026.docx` (giữ nguyên định dạng): đổi tiêu đề/ngày, thay nội dung 3 bảng, bỏ cột/phần "Quốc Anh" vì chỉ còn một người làm.
+- Nguồn: log phiên Claude trong `~/.claude-personal/projects/*` (tháng 11) + docs/CHANGELOG của các dự án. Theo yêu cầu, bỏ toàn bộ nội dung VietTV (app/AAB VietTV Player, kênh/proxy live, dự án viettv). Bỏ cả việc ADjob/Ummon, hoá đơn, GGSEL.
+- Chưa kiểm chứng: không render được file (máy không có LibreOffice), chỉ mở lại bằng python-docx thành công; cột "Tiến độ" không điền % vì không có số liệu; số liệu lấy từ lời báo cáo trong log, chưa đối chiếu lại với server; việc "đăng ký lại 161 thẻ MAYA" chưa xác nhận kết quả cuối.
+- Không ghi mật khẩu/token vào báo cáo hay docs (log có chứa mật khẩu server, nên đổi).
+
+## 2026-12-02 — Kiểm tra (CHỈ ĐỌC) store Marina Beauty (id 15): hộp thoại «Đưa vào lô hàng» đứng ở 71% «Chờ mã KIZ về»
+
+Thao tác: SSH 45.76.185.154, chỉ SELECT trên `kiz_orders`/`kiz_codes`/`wb_orders`/`wb_supplies` và đọc log; không ghi gì lên server/sàn. (Ảnh của người dùng là store Marina Beauty #15, không phải MAYA #3; MAYA không có đơn mua KIZ nào từ 26/11.)
+- Lượt 20 đơn: 19 đơn đã có mã (đã mua, `received`, đã gán đơn, đã lưu thông) → "19/20". Đơn thứ 20 là `6400489064` (SKU `9813 den`, GTIN `04658280528149`, tạo 01/12 17:10): không có mã, `kiz_error` NULL.
+- Nguyên nhân (cùng GTIN có 4 đơn nhưng chỉ có 3 mã): đơn mua tự động #1266 (`auto_buy`, 01/12 17:15) mua cho đúng `6400489064`, nhưng mã của nó (code 3407) đang gán cho đơn khác `6400522891`; đơn mua #1270 chỉ mua 2 mã cho 2 đơn khác. Mã tự do còn lại của GTIN này là code 72, `void` (không dùng được). Thiếu đúng 1 mã nên vòng chờ không bao giờ đủ.
+- Khớp với code: `FbsKizService::reserve` lấy mã tự do theo GTIN theo thứ tự `id`, không theo `fbs_order_ids` của đơn mua; `batchProcess.ts` coi đơn đã có `kiz_purchase` không `failed` là đã mua nên không mua bù.
+- Không có lỗi kéo mã (đơn mua/СУЗ đều `received`, không có `error`). Sau 12 phút chờ, UI tự đánh lỗi riêng đơn 6400489064 và đưa 19 đơn còn lại vào lô.
+- Chưa kiểm chứng: đường nào đã gán code 3407 cho `6400522891` (fbs/reserve của UI hay `pushForPurchase`); chưa sửa code, chưa mua bù mã.
+
+## 2026-11-26 — Dọn đĩa server 45.76.185.154 (nhóm 1–4, người dùng đã đồng ý)
+
+Đã làm trên server:
+- `docker builder prune -af`: thu hồi 5.211GB; còn 2.85GB build cache đang dùng.
+- `apt-get clean`.
+- Xoá `vietmarket_admin/.next.bak-20261105`; giữ `.next` và `.next.bak-20261110`.
+- Xoá trong `kongs_erp/kongs_erp_fe`: `.next.bak-` `20261106`, `202611101751`, `202611112011`, `202611112250`, `202611121459`, `202611121527`; giữ `.next` và `.next.bak-202611211411`.
+- `/www/server/panel/data/system.db`: xoá lịch sử giám sát cũ hơn 30 ngày ở 5 bảng `network`, `cpuio`, `diskio`, `load_average`, `process_top_list`, rồi `VACUUM` (1.2G → 219M). Không sao lưu bản cũ. Không đổi cấu hình lưu giữ của aaPanel.
+
+Đã kiểm chứng:
+- Đĩa: 67G dùng/trống 4.7G (94%) → 59G dùng/trống 13G (83%).
+- Trước và sau dọn giống nhau: `BUILD_ID` của `.next` hai app, PID tiến trình (không restart), HTTP local (vietmarket cổng 4000: `/` và `/login` 307; kongs_erp_fe cổng 3120: `/` 307, `/login` 200), HTTPS qua nginx và một file `/_next/static` trả 200; 8 container vẫn Up.
+- `system.db`: `integrity_check` ok, aaPanel vẫn ghi dữ liệu mới sau khi dọn.
+
+Chưa kiểm chứng: chưa đăng nhập thử giao diện hai app và aaPanel; chưa thử rollback bằng bản `.next.bak` còn giữ. Nhóm 5–8 chưa dọn.
+
+## 2026-11-26 — Kiểm tra (CHỈ ĐỌC) dung lượng server 45.76.185.154
+
+Không xoá/ghi gì trên server (chỉ `df`, `du`, `find`, `docker system df`, SELECT DB, đọc `system.db` ở chế độ read-only).
+- Đĩa `/` 75G: dùng 67G (94%), trống 4.7G. RAM 15G: còn khả dụng 6.3G, swap dùng 2.7/7.2G → vấn đề là đĩa.
+- Chiếm chỗ chính: MariaDB 15G (`tool_znak` 13G), containerd 12G (build cache 8.06G, Docker báo thu hồi được 5.08G), swapfile 7.2G, `.next.bak*` 3.0G, `tmp` ảnh của image_gen prod+dev ~2.2G (không thấy file mới hơn 01/11 ở prod), `.cursor-server` + `.vscode-server` 1.9G, `/root/admin_build` 1.7G, lịch sử giám sát aaPanel `system.db` 1.2G (từ 04–05/2026).
+- Từ lần dọn 23/11 (trống 12G): build cache tăng 2.8G → 8.06G là phần lớn mức tăng.
+- Bảng `ozon_buyout_classification_audits`: file hiện 9.1G nhưng thực chiếm 2.3G (nén trang); app đã tự cắt còn 20 dòng/item.
+- Chờ người dùng chọn mục cần dọn. Chưa kiểm chứng: ảnh trong `tmp` còn được tham chiếu không; `/root/admin_build` còn cần không (không có file đang mở, không thấy tham chiếu trong systemd/cron/vhost).
+
+## 2026-11-25 — Kiểm tra (CHỈ ĐỌC) store Marina Beauty (id 15): đơn FBS đã vào lô rồi mới tự mua KIZ?
+
+Thao tác: SSH vào server 45.76.185.154 chỉ chạy SELECT trên `kiz_orders`/`wb_orders`/`wb_supplies` và grep `storage/logs/grafana`; không ghi gì lên server/sàn.
+- 171 đơn mua `meta.auto_buy` của store 15 (từ 19/11): 148 `received`, 22 `failed` ("Phiên СУЗ đã hết hạn", chưa gửi СУЗ nên chưa tốn tiền), 2 `created` chưa ký (#1018, #1019, 25/11 13:15 UTC, chờ máy cắm USB).
+- So giờ mua với giờ tạo lô (`wb_supplies.wb_created_at`) của lô đơn đang nằm: 25/11 (#990–997, mua 12:40, lô tạo 12:54), 24/11 (#898–927) và 23/11 đều **mua TRƯỚC khi lô tạo** → không có đơn nào đã vào lô mà vẫn bị tự mua.
+- Ngoại lệ chưa kết luận: 8 đơn mua #313–320 (19/11 12:35 UTC) mua SAU khi lô WB-GI-315985665 được tạo (12:08); đơn có thể đã vào lô hoặc thêm vào sau — DB không lưu giờ thêm đơn vào lô và log 19/11 đã bị xoá (dọn đĩa 23/11) nên chưa xác định được. Cả 8 đã `complete`.
+- Chưa kiểm chứng: giờ thêm đơn vào lô thực tế; log `kiz_fbs.*` trước 23/11.
+
+## 2026-11-23 — Dọn dung lượng đĩa server 45.76.185.154 (thao tác ngoài repo này)
+
+Theo yêu cầu của người dùng (đĩa `/` đầy 93%, còn 5.7G):
+- `docker builder prune -af`: thu hồi 5.861GB build cache. Container đang chạy không bị ảnh hưởng (8 container vẫn Up).
+- Xoá `laravel-2026-11-21.log` và `laravel-2026-11-22.log` (~230MB) trong `/www/wwwroot/kongs_erp/tool_znak/backend/storage/logs/grafana/`; giữ log ngày 2026-11-23. Log hơn 7 ngày chỉ có 2 file rất nhỏ nên không xoá thêm.
+- Đã kiểm chứng: `df` sau khi dọn: 61G/75G dùng (85%), trống 12G.
+- Chưa làm: bật rotation cho log Laravel (log tăng >100M/ngày, sẽ đầy lại); `apt clean`, `journalctl --vacuum`, dọn `/root/.cache`, `.cursor-server`, `.vscode-server`, backup cũ trong `/root` và `/www/backup` (cần người dùng xác nhận). Build cache còn 2.8GB đang được dùng.
+- Khuyến nghị: đổi mật khẩu root (đã lộ trong chat) và chuyển sang SSH key.
+
+## 2026-11-23 — Merge + deploy agent Python của tool_znak lên production (thao tác ngoài repo này)
+
+Theo yêu cầu của người dùng, làm trên repo `dzungbt/tool_znak` và server 45.76.185.154 (không đổi code của repo `tes` này):
+- Merge `reference-nk-credentials` vào `master` (`1551fad`, kèm docs `a74d9cf`), push GitHub; trên server `git pull --ff-only`, `migrate --force` (3 migration agent), `config:clear`/`route:clear`, restart toàn bộ `tool-znak-queue*`.
+- Sửa `.env` server (đã sao lưu `.env.bak-agentpy-*`): Laravel thêm `AGENT_PY_URL`, `CENTRIFUGO_API_URL`; agent đổi `LARAVEL_CALLBACK_URL` sang `https://tool-znak-be.kongs-production.ru` (địa chỉ cũ `host.docker.internal:8000` không tới được); tạo lại container `agent-agent-1`.
+- Ghi `backend=python` vào DB `configs.agent_settings` → bong bóng chat chạy agent Python. Hoàn tác: chọn lại `php` ở admin → Trợ lý AI.
+- Đã kiểm chứng: 244 test Agent+Gtin pass trên bản merge; Laravel gọi agent `health ok`; callback từ container tới domain backend trả 401 đúng middleware chữ ký.
+- Chưa kiểm chứng: chưa có lượt chạy thật nào qua backend python (hỏi thẻ, áp dụng/hoàn tác); `agent_ro` đọc MariaDB; chạy toàn bộ test suite. Chi tiết ở `docs/CHANGELOG.md` của tool_znak mục 2026-11-23.
+
 ## 2026-11-11 — Phân tích kết quả oracle (reward 0.0) và sửa solution/test.sh
 
 Kết quả `harbor run -p .../task -a oracle`: reward 0.0, 9m30s. `summary.txt`: PASS source_untouched, deps_unchanged, no_source_stack, tsc; FAIL files_exist, existing_tests, hidden_behaviour, hidden_i18n_{en,ru,zh}. `agent/oracle.txt`: `git apply` báo `tool_znak_fe/src/i18n/{en,ru.add,zh.add}.ts: No such file or directory` → lời giải KHÔNG được áp, nên mọi test ẩn fail theo.
@@ -113,3 +188,17 @@ Chưa làm: CHƯA push lên remote vì `task_draft/` chứa bài giải tham chi
 Người dùng xác nhận đẩy lên repo CÔNG KHAI `dzungbt/tes` dù biết nó chứa bài giải tham chiếu và test ẩn. Remote đổi sang SSH (`git@github.com:dzungbt/tes.git`) vì HTTPS không có thông tin đăng nhập trên máy này.
 Đã kiểm chứng: `git ls-remote origin` trả về `refs/heads/main` = commit `0effe11` (17 file).
 Lưu ý: commit chứa `solution/` và `tests/` nên ai cũng đọc được; xoá sau này không chắc gỡ hết bản đã bị cache.
+
+## 2026-11-17 — Dọn tiếp theo yêu cầu (không đổi code dự án)
+
+Ổ Data: trống 26 GB → khoảng 60+ GB (đo bằng `df -h /System/Volumes/Data`).
+
+Đã xoá theo yêu cầu của người dùng:
+- Xcode `iOS DeviceSupport` (~6,4 GB)
+- Toàn bộ thiết bị iOS Simulator (`xcrun simctl delete all`, ~34 GB); các runtime iOS vẫn giữ
+- Android: `~/.android/avd` (AVD, ~8 GB) và `sdk/system-images` (~12 GB); giữ platforms, build-tools, NDK
+- `~/.Genymobile/Genymotion` (~3,3 GB)
+- Docker: `docker container prune` (container đã dừng, chỉ giải phóng ~61 MB) và `image prune` (dangling); KHÔNG xoá volume
+- Cursor: `/Applications/Cursor.app`, `~/.cursor`, `Application Support/Cursor`, cache và plist của nó
+
+Chưa làm: `uv cache clean` (bị khoá bởi MCP browser-use), Trash, Docker volume/image không dùng, Zalo/Google Application Support.
