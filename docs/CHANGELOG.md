@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## 2026-12-05 (đêm) — Sửa: trang In tem FBO của store Ozon không có sản phẩm — CHƯA DEPLOY (chờ chủ dự án cho phép)
+## 2026-12-05 (đêm) — Sửa: trang In tem FBO của store Ozon không có sản phẩm — ĐÃ DEPLOY (kiểm tra PAMIAN: 222 SKU, 54 có GTIN)
 
 - Nguyên nhân: `KizPrintController::labelItems` chỉ đọc `wb_products` (và `ym_products` cho Yandex); store Ozon (`platform=ozon`, sản phẩm nằm ở `ozon_products`) luôn nhận danh sách rỗng → màn hình «Chưa có sản phẩm».
 - Sửa: thêm `ozonLabelItems` — mỗi sản phẩm Ozon = một dòng (hiện ĐỦ mọi SKU, kể cả chưa có GTIN); barcode = mã vạch riêng đầu tiên (bỏ GTIN) hoặc `OZ{product_id}`; GTIN/trạng thái thẻ lấy theo `ozon_product_id`; hỗ trợ tìm kiếm, `kiz_state`, `gtin_state`. Giới hạn mặc định tăng 500 → 5000 (tối đa 10000) để không cắt SKU (áp cho mọi sàn).
