@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 2026-12-05 (tối) — Rà video lỗi KIZ và gắn lại KIZ cho cả lô WB-GI-322267458 (Marina Beauty, store 15) — THAO TÁC GHI LÊN WB, chủ dự án yêu cầu
+
+- Video `~/Downloads/1796470037979_…mp4` (lô WB-GI-322267458) cho thấy 3 trạng thái cột КИЗ trên UI WB: xanh = hợp lệ; đỏ «!» = «Неверная маркировка. Проверьте и добавьте её ещё раз»; xám = «Добавили маркировку без проверки». Đỏ: 6417117202, 6417414905, 6417904478, 6418271373, 6418521201, 6420341534, 6420380999, 6420454347, 6420474499 (các đơn từ 03–04/12, mã đã vào lưu thông từ lâu — nên giả thuyết «WB kiểm mã sớm 5 phút» chỉ giải thích một phần). Xám: 6419802334, 6420140713, 6420650731. Video chỉ quay ~20 đơn đầu của lô 74 đơn.
+- Meta WB (`orders/meta`) KHÔNG phản ánh trạng thái UI (vd 6420454347 đỏ trên UI nhưng meta `sgtinApplied`), nên không rà được bằng API.
+- Làm gì: script tạm gọi `WbClient::setOrderSgtin` gửi lại đúng mã đã gán cho 65 đơn còn lại của lô (có đúng 1 mã `sent_to_wb` và `introduced_at` không rỗng; 8 đơn đã gắn lại trước đó được bỏ qua; 6422224427 bỏ qua vì chưa có mã — thiếu GTIN thẻ НК). 65/65 WB trả thành công, 0 lỗi, giãn 0,4 giây/lệnh. Không đổi DB/code; script đã xoá.
+- Kết quả meta sau ~90 giây: `sgtinIntroduced` 66, `filled` 7, trống 1. 7 đơn `filled` (không đổi sau khi gắn lại): 6427436959, 6427414831, 6427414830, 6420811019, 6420650731, 6420140713, 6419802334 — khớp với 3 đơn xám trong video, nghĩa là `filled` = «thêm mã chưa kiểm».
+- Chưa kiểm chứng: UI WB sau khi gắn lại (cần F5 trang lô); nguyên nhân 7 đơn `filled` không được WB kiểm; nguyên nhân thật của lỗi đỏ ở các đơn cũ chưa rõ.
+
 ## 2026-12-05 (sau nữa) — Gắn lại KIZ cho 8 đơn báo «Неверная маркировка» ở lô WB-GI-322267458 (Marina Beauty, store 15) — THAO TÁC GHI LÊN WB, chủ dự án yêu cầu
 
 - Làm gì: script tạm trên server gọi `WbClient::setOrderSgtin` (`PUT /api/v3/orders/{id}/meta/sgtin`) gửi lại ĐÚNG mã đã gán (`kiz_codes` `sent_to_wb`, 1 mã/đơn) cho 6427644491, 6428279674, 6428062481, 6427922269, 6427922270, 6427922272, 6427819917, 6427446479. Không đổi DB, không đổi code; script đã xoá.
