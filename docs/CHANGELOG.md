@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 2026-12-05 (đêm, sau) — Rà logic gắn lại KIZ: xác nhận dùng cờ, sửa lỗ hổng mã đã lưu thông sẵn lúc gửi WB — ĐÃ DEPLOY
+
+- Xác nhận: `kiz:reconfirm-wb` KHÔNG quét toàn bộ mã đã lưu thông; chỉ lấy mã `sent_to_wb` + `introduced_at` không rỗng + `wb_resent_at` rỗng (cờ) + đơn WB còn `confirm` + `wb_resend_attempts` < 5 + giãn 10 phút (có index `kiz_codes_wb_resend_idx`). Gắn lại thành công thì ghi `wb_resent_at`, lần quét sau không đụng tới nữa. Backfill lúc migrate đã đánh cờ 2642 mã cũ.
+- Lỗ hổng tìm thấy: `FbsKizService::attach` đặt `sent_to_wb` mà không đặt cờ, nên mã ĐÃ lưu thông sẵn lúc gửi WB (WB kiểm đúng từ đầu) vẫn bị gắn lại thừa một lần — làm WB đưa đơn về `pending` không cần thiết. Sửa: `attach` ghi `wb_resent_at = now()` khi `introduced_at` đã có; mã chưa lưu thông vẫn để trống chờ gắn lại.
+- Đã kiểm chứng: `tests/Feature/Kiz` + `StoreSupplyTest` 124 test pass (thêm test attach đánh cờ đúng/sai). Deploy: áp patch `FbsKizService.php`, `php -l` OK, reload php-fpm-82, restart `tool-znak-queue` + `tool-znak-queue-default2` (active). Chưa thử với mã thật.
+
 ## 2026-12-05 (đêm) — Cơ chế «gắn lại KIZ lên WB sau khi mã vào lưu thông» — ĐÃ DEPLOY 05/12/2026 (chưa thử với mã thật)
 
 - Giữ nguyên quy tắc: KIZ vẫn gửi WB và vào lô ngay khi được cấp, không chờ lưu thông (HANDOFF §3). Thêm: khi mã `sent_to_wb` đã có `introduced_at` thì gửi LẠI đúng mã đó (`PUT /api/v3/orders/{id}/meta/sgtin`) để WB kiểm lại, bỏ «Неверная маркировка». Mỗi mã chỉ gắn lại thành công 1 lần.
