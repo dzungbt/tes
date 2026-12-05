@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 2026-12-05 (sau nữa) — Gắn lại KIZ cho 8 đơn báo «Неверная маркировка» ở lô WB-GI-322267458 (Marina Beauty, store 15) — THAO TÁC GHI LÊN WB, chủ dự án yêu cầu
+
+- Làm gì: script tạm trên server gọi `WbClient::setOrderSgtin` (`PUT /api/v3/orders/{id}/meta/sgtin`) gửi lại ĐÚNG mã đã gán (`kiz_codes` `sent_to_wb`, 1 mã/đơn) cho 6427644491, 6428279674, 6428062481, 6427922269, 6427922270, 6427922272, 6427819917, 6427446479. Không đổi DB, không đổi code; script đã xoá.
+- Kết quả: cả 8 lần gọi WB trả thành công. Kiểm lại meta ngay sau đó: `pending`; sau ~80 giây: 7/8 đơn sang `sgtinIntroduced`, riêng 6427819917 còn `pending`.
+- Chưa kiểm chứng: biểu tượng «!» trên giao diện WB đã mất hay chưa (cần mở lại trang lô); đơn 6427819917 chưa ra kết quả cuối. Giả thuyết «WB kiểm mã ~5 phút sau khi nhận, mã chưa vào lưu thông bị đánh lỗi» được ủng hộ thêm vì gắn lại sau khi mã đã vào lưu thông thì WB chuyển sang `sgtinIntroduced`.
+- Cách làm lại nếu tái diễn: đơn ở `sgtinEmitted`/lỗi UI sau khi mã đã `introduced_at` → gửi lại cùng mã bằng `setOrderSgtin`.
+
 ## 2026-12-05 (sau) — Kiểm tra (CHỈ ĐỌC) lỗi WB «Неверная маркировка. Проверьте и добавьте её ещё раз» ở lô WB-GI-322267458 (Marina Beauty)
 
 Thao tác: `POST /api/marketplace/v3/orders/meta` cho cả 74 đơn trong lô + SELECT `wb_orders`/`kiz_codes`; không ghi gì lên WB/server.
