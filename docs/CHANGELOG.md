@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 2026-12-05 (sau) — Kiểm tra (CHỈ ĐỌC) lỗi WB «Неверная маркировка. Проверьте и добавьте её ещё раз» ở lô WB-GI-322267458 (Marina Beauty)
+
+Thao tác: `POST /api/marketplace/v3/orders/meta` cho cả 74 đơn trong lô + SELECT `wb_orders`/`kiz_codes`; không ghi gì lên WB/server.
+- Trạng thái sgtin phía WB: `sgtinApplied` 45, `sgtinIntroduced` 13, `filled` 7, `sgtinEmitted` 8, 1 đơn trống (6422224427, thiếu GTIN thẻ НК — lỗi cũ đã có `kiz_error`). Meta KHÔNG có trường báo lỗi; chữ «Неверная маркировка» chỉ thấy trên UI WB.
+- 8 đơn còn `sgtinEmitted` (nghi là các đơn hiện lỗi): 6428279674, 6428062481, 6427922269/70/72, 6427819917, 6427644491, 6427446479 — đều có mã `introduced_at` ≥ 10:20:33 (UTC) sau khi gắn WB lúc 10:15:35–42. Các đơn cùng đợt đã sang `sgtinApplied` có `introduced_at` ≤ 10:20:08. Tương quan này gợi ý WB kiểm tra mã ~5 phút sau khi nhận, mã nào chưa vào lưu thông tại thời điểm đó bị đánh «Неверная маркировка» và không tự kiểm lại.
+- Chưa kiểm chứng: đây mới là giả thuyết từ tương quan thời gian; chưa gắn lại sgtin để thử; chưa xác nhận đơn nào trong 8 đơn đúng là đơn trong ảnh (7XL, 9816 be, có khả năng 6427644491). Không sửa code. Quy tắc «gửi KIZ trước khi vào lưu thông» vẫn là chủ đích (HANDOFF §3).
+
 ## 2026-12-05 — Kiểm tra (CHỈ ĐỌC) biểu tượng «!» ở cột КИЗ của lô WB-GI-322267458 (Marina Beauty, store 15)
 
 Thao tác: SSH 45.76.185.154, SELECT `wb_orders`/`kiz_codes`/`kiz_introductions`, đọc log `kiz_fbs`, gọi WB `POST /api/marketplace/v3/orders/meta` (chỉ đọc). Không ghi gì lên server/sàn.
