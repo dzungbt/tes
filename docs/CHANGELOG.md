@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## 2026-12-05 (tối) — Ozon: kéo GTIN từ mục «Маркировка» về hệ thống + đẩy GTIN bằng API GTIN chính thức — ĐÃ DEPLOY, ĐÃ TEST THẬT TRÊN PAMIAN (store 22)
+
+Code (`tool/app/Modules/Ozon`):
+- `OzonClient::markingInfo` (`POST /v1/product/marking/info/list`, phân trang cursor) và `addGtins` (`POST /v1/product/marking/gtin/add`).
+- `OzonProductSyncService`: mỗi lô sản phẩm gọi `markingGtins` (SKU → GTIN `VALID` đúng dạng GTIN) và gộp vào `barcodes` của sản phẩm (key `marking_gtins` trong `upsert`) → `gtin`, `ImportGtinJob`/НК/`confirmPending` chạy như cũ. API lỗi/403 chỉ ghi log `sync_ozon.marking_failed`, KHÔNG chặn đồng bộ và `upsert` giữ GTIN đã biết (tránh GTIN «nhấp nháy» rồi bị đẩy lại).
+- `OzonGtinPushService`: đẩy GTIN bằng `marking/gtin/add` (trước đây `/v1/barcode/add` = gắn mã vạch, sai API). Lệnh lỗi 400/404/409 được tách gửi từng thẻ để biết thẻ nào lỗi; Ozon không trả cặp đã thêm → thẻ `failed` với giải thích. Thẻ `pending` chuyển `confirmed` khi Ozon báo GTIN `VALID` (đọc lại qua marking/info/list lúc đồng bộ).
+- Test: thêm 2 test ở `OzonTest` (kéo GTIN từ Маркировка, API Маркировка lỗi vẫn đồng bộ) và sửa `OzonGtinTest` sang API mới; `OzonGtinTest` 19 pass, các test sync Ozon liên quan pass. Chưa chạy hết toàn bộ `tests/Feature/Ozon` (chạy quá lâu ở máy này).
+- Deploy: áp patch + `php -l`, reload php-fpm-82, restart `tool-znak-queue`, `-default2`, `tool-znak-ozon@1`, `@2` (active). Hiệu lực với MỌI store Ozon từ lần đồng bộ sản phẩm kế tiếp.
+
+Thử thật trên PAMIAN (chủ dự án yêu cầu):
+- Kéo: `ozon:sync products --store=22` → sản phẩm có GTIN từ 4 lên 52; 5 SKU trong ảnh (2801172034, 2801355307, 2801366498, 2801393066, 2801471178) đã có đúng GTIN; ImportGtinJob tạo 52 thẻ `published/confirmed` (`nk_goods`: 48 `linked_existing` + 4 `linked_auto`, 241 còn `unmatched`).
+- Đẩy (GHI LÊN OZON, 2 SKU): (1) SKU 2951881041 «M - L PA 501 - XÁM» (loại «Свитер», GTIN 04676295435689): Ozon trả 200 nhưng `sku_gtin_pairs = []` và marking/info/list không có SKU này → Ozon không coi là hàng cần маркировка/không nhận; thẻ #8976 `failed` (đã gọi gtin/add 3 lần cùng cặp, đều rỗng, không thêm gì). (2) SKU 5934871343 «M-L PA 403 CAFE NHAT» (GTIN 04610690030025): Ozon nhận → `IN_PROGRESS` → sau ~2 phút `VALID`; đồng bộ lại thì sản phẩm có `gtin`, thẻ #8977 `confirmed`. Hai thẻ #8976/#8977 do script liên kết tay (`NkGoodsPullService::linkManually`) từ `nk_goods`; thẻ #8977 là thay đổi thật trên Ozon PAMIAN.
+- Chưa kiểm chứng: đẩy hàng loạt/`auto_push`; hành vi khi Ozon từ chối vì lý do khác; các store Ozon khác; việc khớp tự động 241 GTIN НК còn `unmatched` (qua артикул có tiền tố size, xem mục «Kiểm tra store PAMIAN») vẫn CHƯA làm — hiện chỉ GTIN đã nằm trên Ozon được kéo về.
+
 ## 2026-12-05 (tối, sau) — Rà API Ozon: CÓ API lấy/thêm GTIN (CHỈ ĐỌC, chưa sửa code)
 
 Cách rà: mở `https://docs.ozon.ru/api/seller/` bằng Chrome, đọc `swagger.json` (500 đường dẫn), lọc theo gtin/marking/маркировка/прослеживаемость; gọi thử 1 API đọc trên store PAMIAN (id 22) cho 5 SKU trong ảnh. Không ghi gì lên Ozon/server.
