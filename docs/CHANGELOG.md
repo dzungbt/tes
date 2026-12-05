@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## 2026-12-05 (đêm) — Cơ chế «gắn lại KIZ lên WB sau khi mã vào lưu thông» — ĐÃ CODE + TEST CỤC BỘ, CHƯA DEPLOY
+## 2026-12-05 (đêm) — Cơ chế «gắn lại KIZ lên WB sau khi mã vào lưu thông» — ĐÃ DEPLOY 05/12/2026 (chưa thử với mã thật)
 
 - Giữ nguyên quy tắc: KIZ vẫn gửi WB và vào lô ngay khi được cấp, không chờ lưu thông (HANDOFF §3). Thêm: khi mã `sent_to_wb` đã có `introduced_at` thì gửi LẠI đúng mã đó (`PUT /api/v3/orders/{id}/meta/sgtin`) để WB kiểm lại, bỏ «Неверная маркировка». Mỗi mã chỉ gắn lại thành công 1 lần.
 - Command `kiz:reconfirm-wb` quét **mỗi phút**; nếu có store WB bật `auto_kiz` có mã cần gắn lại thì xếp **MỘT** job `ReconfirmKizToWbJob` (gom mọi store) vào queue **`default`** (không thêm queue/worker mới). Job gọi `FbsKizService::reconfirmIntroduced` từng store, giãn 0,4 giây/lệnh, tối đa 100 mã/store/lượt.
@@ -8,7 +8,8 @@
 - Migration `2026_12_05_200000_add_wb_resend_to_kiz_codes`: thêm `wb_resent_at`, `wb_resend_tried_at`, `wb_resend_attempts`, `wb_resend_error` + index; **backfill** `wb_resent_at = now()` cho mọi mã `sent_to_wb` đã lưu thông có từ trước (đã gắn lại tay 05/12) để không gắn hàng loạt lại.
 - File: `app/Console/Commands/ReconfirmKizToWb.php`, `app/Modules/Kiz/Jobs/ReconfirmKizToWbJob.php`, `FbsKizService::reconfirmQuery/reconfirmIntroduced`, `app/Console/Kernel.php` (lịch 1 phút), test `tests/Feature/Kiz/KizReconfirmWbTest.php`.
 - Đã kiểm chứng: `php artisan test tests/Feature/Kiz tests/Feature/StoreSupplyTest.php` 123 test pass cục bộ (gồm 3 test mới: gắn lại 1 lần, bỏ qua mã chưa lưu thông/đơn không còn confirm/đã gắn lại, lỗi giãn cách + trần số lần, store tắt `auto_kiz`, 1 job `default` cho mọi store); `schedule:list` có lịch 1 phút.
-- Chưa kiểm chứng: chưa deploy (cần `migrate --force`, restart `tool-znak-queue` + `tool-znak-queue-default2`); chưa chạy với WB thật; chưa biết WB có kiểm lại và bỏ cờ lỗi cho mã gắn lại sau lưu thông ở mọi trường hợp (đã đúng với 65+8 đơn gắn lại tay hôm nay ở trạng thái meta, 7 đơn `filled` không đổi).
+- Deploy (chủ dự án cho phép): áp patch `Kernel.php` + `FbsKizService.php` và copy 4 file mới vào `tool_znak/backend` (working tree server chưa commit/push nhánh này), `migrate --force` OK, `config:clear`/`route:clear`, restart `tool-znak-queue` + `tool-znak-queue-default2` (cả hai active), `schedule:list` có `kiz:reconfirm-wb` mỗi phút. Sau migrate: 2642 mã `sent_to_wb` đã lưu thông đều được đánh dấu xong (0 chờ gắn lại), 72 mã `sent_to_wb` chưa lưu thông sẽ được gắn lại khi vào lưu thông; chạy tay `kiz:reconfirm-wb` báo «Không có mã cần gắn lại».
+- Chưa kiểm chứng: chưa có mã thật nào đi qua cơ chế này (cần một mã `sent_to_wb` vừa lưu thông để xem log `kiz_fbs.reconfirm` và UI WB); chưa chạy với WB thật; chưa biết WB có kiểm lại và bỏ cờ lỗi cho mã gắn lại sau lưu thông ở mọi trường hợp (đã đúng với 65+8 đơn gắn lại tay hôm nay ở trạng thái meta, 7 đơn `filled` không đổi).
 
 ## 2026-12-05 (tối) — Rà video lỗi KIZ và gắn lại KIZ cho cả lô WB-GI-322267458 (Marina Beauty, store 15) — THAO TÁC GHI LÊN WB, chủ dự án yêu cầu
 
