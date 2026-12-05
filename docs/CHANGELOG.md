@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 2026-12-05 (tối, sau) — Rà API Ozon: CÓ API lấy/thêm GTIN (CHỈ ĐỌC, chưa sửa code)
+
+Cách rà: mở `https://docs.ozon.ru/api/seller/` bằng Chrome, đọc `swagger.json` (500 đường dẫn), lọc theo gtin/marking/маркировка/прослеживаемость; gọi thử 1 API đọc trên store PAMIAN (id 22) cho 5 SKU trong ảnh. Không ghi gì lên Ozon/server.
+- **`POST /v1/product/marking/info/list`** («Получить информацию о маркировке товаров»): body `{skus:[…], limit, cursor, filter:{marking_filter, block_status, tracking_systems}}`; mỗi phần tử trả `sku`, `is_marking`, `is_editable`, `blocked_status`, `tnved`, `restriction_date`, `marking_code_type`, `cis_count`, `gtins:[{gtin, marking_code_type, validation_status, recommendation}]`. Chính là dữ liệu mục «Маркировка и прослеживаемость».
+- Đã chạy thật cho 5 SKU trong ảnh (2801172034, 2801355307, 2801366498, 2801393066, 2801471178): API trả đủ GTIN `04676295435184`, `…139`, `…245`, `…207` … với `validation_status = VALID`, `blocked_status = ON_MARKET`. Khớp ảnh Ozon Seller.
+- **`POST /v1/product/marking/gtin/add`** (`sku_gtin_pairs:[{sku, gtin}]`, chỉ Nga/СНГ) và **`/v1/product/marking/gtin/delete`**: API chính thức để thêm/xoá GTIN. Code hiện tại (`OzonClient::addBarcodes`, `OzonGtinPushService`) đang gắn GTIN bằng `/v1/barcode/add` (mã vạch), KHÔNG phải API GTIN này.
+- Các API liên quan marking khác (không dùng cho việc kéo GTIN): `/v6/fbs/posting/product/exemplar/set`, `/v5/…/exemplar/validate`, `/v1/posting/marks`, `/v1/report/marked-products-sales/create`.
+- Nguyên nhân hệ thống không kéo được GTIN của PAMIAN: `OzonProductSyncService` chỉ suy GTIN từ `barcodes` (`v3/product/info/list`), không gọi `marking/info/list`.
+- Chưa làm: tích hợp gọi `marking/info/list` vào đồng bộ sản phẩm Ozon (ghi `ozon_products.gtin`, tạo/đối chiếu thẻ), và đổi đường đẩy GTIN sang `marking/gtin/add`. Cần thử `marking/gtin/add` trên 1 SKU trước khi dùng.
+
 ## 2026-12-05 (tối) — Kiểm tra (CHỈ ĐỌC) store PAMIAN Ozon (id 22): GTIN trong «Маркировка и прослеживаемость» không về hệ thống
 
 Thao tác: SSH, SELECT `ozon_products`/`nk_goods`/`gtin_cards`, gọi Ozon `v3/product/info/list` + `v4/product/info/attributes` cho vài SKU, chạy script dry-run chỉ đọc; không ghi gì.
