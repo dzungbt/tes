@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 2026-12-05 (tối) — «In tem cho cả lô» in 86 đơn thay vì 12 (lô WB-GI-322267458, Marina Beauty) — đã tìm nguyên nhân, đã sửa FE cục bộ, CHƯA deploy
+
+- Kiểm tra (chỉ đọc): WB `GET /supplies/WB-GI-322267458/order-ids` trả 86 đơn, khớp DB (`wb_orders.supply_id`, 86 đơn đều `confirm`, tạo 03/12→05/12). `wb_supplies`: lô này tạo 28/11 («28.11, 16:30 · Мой склад»), `done=0` — đang MỞ và là lô duy nhất còn mở của kho này.
+- Nguyên nhân 1 (thiết kế): «Đưa vào lô hàng» (`batchProcess.ts`) TÁI SỬ DỤNG lô đang mở cùng kho (`reuse(warehouse)`), nên 74 đơn của lượt trước và 12 đơn lượt này cùng nằm trong một lô trên WB.
+- Nguyên nhân 2 (lỗi): nút «In tem cho cả lô (N đơn)» ở `BatchRunPanel.openPrint` tải TOÀN BỘ đơn của lô (`ordersApi.list({supply_id})`) chứ không lọc theo các đơn lượt này vừa đưa vào (`s.wb_order_ids`) → nhãn ghi 12 đơn nhưng in 86.
+- Sửa (cục bộ): `openPrint` lọc `r.data` theo `new Set(s.wb_order_ids)`; đơn do máy khác đã đưa vào lô vẫn nằm trong `wb_order_ids` (batchProcess.ts mục «đã được lượt chạy khác đưa vào lô»). Chưa chạy test FE (vitest cục bộ hỏng, server thiếu exceljs), chưa deploy FE (cần `docker compose up -d --build`).
+- Chưa quyết: có nên đổi `reuse` để mỗi lượt mở lô mới hay không (hiện là chủ đích «đơn về muộn không tạo lô lẻ»). Nút «In trọn bộ lô» (tem QR của lô) không đổi.
+
 ## 2026-12-05 (đêm, sau) — Rà logic gắn lại KIZ: xác nhận dùng cờ, sửa lỗ hổng mã đã lưu thông sẵn lúc gửi WB — ĐÃ DEPLOY
 
 - Xác nhận: `kiz:reconfirm-wb` KHÔNG quét toàn bộ mã đã lưu thông; chỉ lấy mã `sent_to_wb` + `introduced_at` không rỗng + `wb_resent_at` rỗng (cờ) + đơn WB còn `confirm` + `wb_resend_attempts` < 5 + giãn 10 phút (có index `kiz_codes_wb_resend_idx`). Gắn lại thành công thì ghi `wb_resent_at`, lần quét sau không đụng tới nữa. Backfill lúc migrate đã đánh cờ 2642 mã cũ.
