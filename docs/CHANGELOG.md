@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 2026-12-05 (đêm) — Rà soát «Mua KIZ kèm in tem FBO»: phương án khai báo + tự ký đưa vào lưu thông — FE ĐÃ SỬA, CHƯA DEPLOY
+
+Rà soát (đọc code + DB production, không ghi gì):
+- Phương án khai báo: mặc định `kiz_introduction_mode = individuals` («Nhận từ cá nhân») và 1359/1459 thẻ Ozon published đều `individuals` (100 thẻ NULL → theo cài đặt cửa hàng = individuals); mọi store Ozon đều `individuals`, TRỪ «Доля Магазин» (53) đặt `production` (do người dùng chọn). Chế độ `auto` (28 thẻ WB) vẫn thử «Sản xuất tại Nga» trước. Ozon PAMIAN: đơn mua #1424, #1426 (50 mã) đều `individuals`. ⇒ đã ưu tiên «Nhận từ cá nhân», không đổi code.
+- Tự lưu thông: backend đã có (`onOrderReceived` → `draft(auto)` sau 5 phút chờ СУЗ/Честный знак cập nhật; `retryAuto` mỗi 2 phút cho đơn mới nhận; `AllStoresAutomation` tự ký mọi chứng từ `awaiting_signature` khi `auto_sign && auto_introduction`, cần trình duyệt có USB đang mở) — dùng chung FBS/FBO. NHƯNG ở luồng FBO thực tế (PAMIAN 05/12 14:44–14:48) chứng từ 2303/2304 là do NGƯỜI BẤM TAY (`auto=0`, ActivityLog `kiz.intro.store/sign` ngay sau khi mã về), vì modal mua chỉ ký đơn mua rồi chuyển sang in, trong khi mặc định `require_introduced=true` chặn in mã chưa lưu thông.
+- Sửa FE `AutoBuyModal.tsx`: sau khi mã về đủ, tự dựng chứng từ lưu thông (`introCreate`) và ký bằng đúng USB đang dùng (`signIntroduction`) NGAY, không chờ vòng tự động; bật khi `auto_introduction` và `auto_sign` không tắt. Lỗi bước này chỉ cảnh báo, không chặn in; vòng tự động vẫn là lưới an toàn. Phương án khai báo vẫn do backend quyết (thẻ → cài đặt cửa hàng).
+- Chưa kiểm chứng: chạy thật trên giao diện (cần USB + tốn tiền thật); mã «Nhận từ cá nhân» cần APPLIED — nếu Честный знак chưa ghi nhận thì chứng từ bị bỏ qua (`skipped`) và vòng tự động dựng lại sau. `tsc` chỉ còn lỗi cũ ở `ozon-buyout/BuyoutKpiTile.tsx` (file của người khác, chưa commit).
+
 ## 2026-12-05 (đêm) — Sửa: trang In tem FBO của store Ozon không có sản phẩm — ĐÃ DEPLOY (kiểm tra PAMIAN: 222 SKU, 54 có GTIN)
 
 - Nguyên nhân: `KizPrintController::labelItems` chỉ đọc `wb_products` (và `ym_products` cho Yandex); store Ozon (`platform=ozon`, sản phẩm nằm ở `ozon_products`) luôn nhận danh sách rỗng → màn hình «Chưa có sản phẩm».
