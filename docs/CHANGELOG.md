@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## 2026-12-05 (tối) — Kiểm tra (CHỈ ĐỌC) store PAMIAN Ozon (id 22): GTIN trong «Маркировка и прослеживаемость» không về hệ thống
+
+Thao tác: SSH, SELECT `ozon_products`/`nk_goods`/`gtin_cards`, gọi Ozon `v3/product/info/list` + `v4/product/info/attributes` cho vài SKU, chạy script dry-run chỉ đọc; không ghi gì.
+- GTIN trong ảnh (vd `04676295435184` của SKU 2801172034 «XS-S PA 401-BE») KHÔNG nằm trong `barcodes` (chỉ có mã nội bộ `2045…`) và không xuất hiện ở bất kỳ trường nào của info/attributes Ozon → hướng «sàn → hệ thống» (`gtin` từ barcodes) không thể thấy. Không tìm thấy API Seller công khai nào trả mục «Маркировка и прослеживаемость».
+- GTIN đó CÓ trong НК: bảng `nk_goods` store 22 có đủ 5 GTIN trong ảnh (`published`), nhưng `match_state = unmatched`, ghi chú «Không có sản phẩm nào trên sàn có артикул «PA 401- BE»». Tổng store: 289 GTIN НК `unmatched` (132 артикул), 4 `linked_auto`.
+- Nguyên nhân: `NkGoodsPullService::autoMatch` ghép khi `norm(offer_id) == norm(артикул НК)`. НК ghi артикул «PA 401- BE» + size «48-52»/«42-46»; Ozon `offer_id` là «M-L PA 401-BE»/«XS-S PA 401-BE» (có tiền tố size) nên không bao giờ khớp.
+- Dry-run quy tắc «offer_id kết thúc bằng артикул НК VÀ khoảng «Российский размер» (min-max) của sản phẩm = size НК»: 51 GTIN ghép được duy nhất, 0 mơ hồ, 238 không có sản phẩm tương ứng (đa số артикул НК khác tên/không có trên Ozon). Chưa sửa code.
+- Rủi ro cần cân nhắc trước khi sửa: thẻ mới `gtin_imported` + `published` mà sàn chưa có GTIN trong `barcodes` sẽ bị `OzonGtinPushService::autoPush` (store bật `auto_push`) đẩy `POST /v1/barcode/add` lên Ozon — GTIN đã có ở mục Маркировка nên có thể thêm trùng/gây lỗi; cần kiểm trước.
+
 ## 2026-12-05 (tối) — «In tem cho cả lô» in 86 đơn thay vì 12 (lô WB-GI-322267458, Marina Beauty) — đã tìm nguyên nhân, ĐÃ SỬA VÀ DEPLOY FE
 
 - Kiểm tra (chỉ đọc): WB `GET /supplies/WB-GI-322267458/order-ids` trả 86 đơn, khớp DB (`wb_orders.supply_id`, 86 đơn đều `confirm`, tạo 03/12→05/12). `wb_supplies`: lô này tạo 28/11 («28.11, 16:30 · Мой склад»), `done=0` — đang MỞ và là lô duy nhất còn mở của kho này.
