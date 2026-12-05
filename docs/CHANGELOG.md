@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## 2026-12-05 — Kiểm tra (CHỈ ĐỌC) biểu tượng «!» ở cột КИЗ của lô WB-GI-322267458 (Marina Beauty, store 15)
+
+Thao tác: SSH 45.76.185.154, SELECT `wb_orders`/`kiz_codes`/`kiz_introductions`, đọc log `kiz_fbs`, gọi WB `POST /api/marketplace/v3/orders/meta` (chỉ đọc). Không ghi gì lên server/sàn.
+- 6 đơn trong ảnh (6427819917, 6427922269/70/72, 6428062481, 6428279674): không có `kiz_error`; mỗi đơn có 1 mã `sent_to_wb`; WB trả `sgtin` đủ 85 ký tự khớp GTIN thẻ, `decision: sgtinEmitted`, không báo lỗi.
+- Trình tự: mã tạo 10:15:18–21 → gắn lên WB 10:15:38–42 (log `kiz_fbs.attached`) → НК «ввод в оборот» `checked_ok` 10:20:19–24 (`introduced_at` 10:20:33–10:21:06). Tức mã gửi WB ~5 phút TRƯỚC khi được ghi nhận đã đưa vào lưu thông.
+- Khớp code: `FbsKizService::attach` chỉ áp `introducedIfRequired` (setting `require_introduced`=true của store) khi lấy mã tự do; mã đã gán trước (`reservedCode`, từ luồng mua tự động) được gửi thẳng, bỏ qua kiểm tra này.
+- Chủ dự án xác nhận: gửi KIZ lên WB và cho vào lô ngay khi mã được cấp, CHƯA cần «введён в оборот», là thiết kế chủ đích (cho nhanh) → không sửa `attach`; `require_introduced` chỉ áp khi chọn mã tự do. Đã ghi thành quy tắc ở `tool/docs/HANDOFF.md` §3.
+- Chưa kiểm chứng: nội dung cảnh báo của biểu tượng «!» trên giao diện WB (không đăng nhập được cabinet) và việc WB có tự bỏ cảnh báo sau khi mã đã vào lưu thông hay không; chưa sửa code.
+
 ## 2026-12-04 — Import giá gốc (Cài đặt shop → Giá gốc → «Nhập file Excel»): modal báo lỗi từng SKU / báo thành công
 
 - Backend `StoreCostController::import` (tool_znak/backend, bản trong repo: `tool/app/Http/Controllers/StoreCostController.php`): ở chế độ `preview=true` giờ trả **200** kèm `data.errors[]` = `{row, sku, cost, effective_from, message}` cho MỌI dòng lỗi (SKU không có trong hệ thống/shop, SKU mapping mơ hồ, trùng SKU+ngày trong file, đã có giá gốc tại ngày đó) và `data.total`; không còn dừng ở lỗi đầu. Chế độ lưu thật (`preview=false`) vẫn trả 422 và không lưu gì nếu có lỗi (all-or-nothing, không đổi).
