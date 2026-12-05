@@ -1,5 +1,27 @@
 # CHANGELOG
 
+## 2026-12-06 — Tem FBS/FBO: màu và size dài xuống dòng, không còn cắt «…» — ĐÃ DEPLOY FE
+
+- Lỗi: ở `layoutOrder` (`lib/labels/layout.ts`) dòng «Цвет:»/«Размер:» dùng `clip` nên màu dài («темно-синий джинсовый, …») bị cắt bằng «…».
+- Sửa: dùng `wrap` — màu tối đa 3 dòng, size tối đa 2 dòng; bước co chữ có sẵn vẫn giữ cột chữ vừa chiều cao tem. Test mới ở `order.test.ts` (màu dài hiện đủ, không «…», mọi nét vẽ nằm trong tem); `src/lib/labels` 44 test pass.
+- Chưa kiểm chứng: nhìn tem thật sau deploy; màu rất dài (>3 dòng) vẫn bị cắt dòng cuối.
+
+## 2026-12-05 (khuya, sau) — «Tải lại PDF» ở Lịch sử in tem KIZ: in theo kiểu tem mới + màu/size EU hiện tại — ĐÃ DEPLOY FE
+
+- Nguyên nhân: `PrintHistory.reprint` dựng lại PDF từ bản chụp `options` + `rows` lưu lúc tạo lệnh (mẫu cũ, màu rỗng).
+- Sửa (`features/labels/PrintHistory.tsx`): khi tải lại, ép `design = fbs` (mẫu mặc định mới), bỏ mẫu tuỳ chỉnh đã lưu, bật hiện màu/size/size EU; làm mới từng dòng (màu, size, size EU, tên…) theo `label-items` hiện tại theo barcode, lỗi tải thì dùng bản cũ. Mã KIZ giữ nguyên đúng như lệnh cũ.
+- Đã kiểm chứng: `tsc` không thêm lỗi. Chưa kiểm chứng: bấm «Tải lại PDF» thật trên giao diện PAMIAN sau deploy (cần xem tem có màu).
+
+## 2026-12-05 (khuya) — Tem FBO: mặc định giống tem FBS, hiện màu và size EU (store Ozon) — ĐÃ DEPLOY BE + FE
+
+- Nguyên nhân: `KizPrintController::ozonLabelItems` chỉ nhận đặc tính tên đúng «Цвет» (Ozon dùng «Цвет товара») nên màu rỗng; `size_eu` chỉ lấy từ nhãn nhập tay nên rỗng. Kiểm trên PAMIAN (SKU «XS-S PA 401-BE»): «Цвет товара» = бежевый, «Российский размер» = 42/44/46, «Размер производителя» = XS-S.
+- BE: `OzonProduct::colorLabel()` («Цвет» → «Цвет товара», không lấy «Название цвета») và `sizeEuLabel()` («Размер производителя»…); `ozonLabelItems` dùng màu này và dùng size này làm `size_eu` khi chưa có nhãn nhập tay. Test mới `test_fbo_label_items_fill_color_and_size_eu_from_ozon_characteristics` (+ test cũ cùng file pass).
+- FE (`tool_fe/src/lib/labels`): `sizeWithEu` dùng chung → «Размер: 42, 44, 46 (XS-S)»; mẫu dựng sẵn `fbs` ở trang FBO nay vẽ y hệt tem FBS (`layoutOrder`: DataMatrix trái, tên cửa hàng/sản phẩm/Арт./Цвет/Размер, đường kẻ, barcode, số thứ tự đậm ở góc phải); `DEFAULT_OPTIONS.design = "fbs"` (tuỳ chọn cũ «Cổ điển» trong trình duyệt chuyển sang «fbs» một lần); `defaultElements` của mẫu tuỳ chỉnh mới đổi cùng bố cục; trường Size của mẫu tuỳ chỉnh in kèm EU.
+- Không đổi: các mẫu tuỳ chỉnh ĐÃ LƯU của cửa hàng (vd mẫu đang dùng ở ảnh PAMIAN) giữ bố cục cũ — nhưng nay có màu và size EU nhờ BE/`fieldValue`; muốn bố cục FBS thì tạo mẫu mới hoặc chọn mẫu dựng sẵn «fbs» (templateId = null).
+- Deploy: `git apply` patch lên `tool_znak/backend` và `frontend`, `php -l` OK, reload php-fpm-82, restart `tool-znak-queue`, `docker compose up -d --build` frontend.
+- Đã kiểm chứng: vitest `src/lib/labels` 42 pass (Node 24; Node 20 máy này hỏng vitest); `tsc` chỉ còn lỗi cũ `BuyoutKpiTile.tsx`. `vitest src/features` có 10 test lỗi ở finance-v3/orders-trend/fbo-stock/product-volume/store-costs (không đụng tem, chưa xác minh có lỗi sẵn từ trước không).
+- Chưa kiểm chứng: nhìn tem thực tế trên giao diện PAMIAN sau deploy; in thật.
+
 ## 2026-12-05 (đêm) — Rà soát «Mua KIZ kèm in tem FBO»: phương án khai báo + tự ký đưa vào lưu thông — FE ĐÃ SỬA VÀ DEPLOY (container tool_fe healthy, login 200, bundle chứa bản mới); CHƯA TEST MUA THẬT
 
 Rà soát (đọc code + DB production, không ghi gì):
