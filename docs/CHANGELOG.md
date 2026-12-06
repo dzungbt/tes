@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## 2026-12-06 — Marina (store 15): kiểm tra KIZ đỏ trên WB + «Đưa vào lô hàng» cho chọn lô (không tự dồn vào lô cũ) — ĐÃ DEPLOY FE
+
+Kiểm tra (CHỈ ĐỌC, DB production) 5 đơn 6437509647, 6438705129, 6438742820, 6438776540, 6438839700:
+- Cả 5 đều có KIZ `sent_to_wb`, đã lưu thông (`introduced_at` 12:35 và 14:05:08) và ĐÃ ĐƯỢC GẮN LẠI lên WB thành công (`wb_resent_at` 12:36:34 / 14:06:04–14:06:08, `wb_resend_attempts=1`, `wb_resend_error` rỗng). Đơn đầu (gắn lại từ 12:36) đã xanh trên WB.
+- Ảnh người dùng chụp lúc đơn «58/54/50/42 phút trước» (~14:00–14:05) tức TRƯỚC khi mã lưu thông (14:05:08) và trước lần gắn lại (14:06), nên 4 đơn còn «КИЗ» đỏ là đúng thời điểm; cơ chế gắn lại không lỗi. Chưa kiểm chứng trên UI WB sau 14:06 (meta API không phản ánh trạng thái UI); cần người dùng tải lại trang WB xem 4 đơn đã xanh chưa.
+- Ghi nhận độ trễ: đơn tạo 13:02–13:20 nhưng mã chỉ được dựng/gán lúc 13:58 (mua KIZ), lưu thông 14:05 — phần chờ này không phải lỗi gắn lại.
+
+Lô hàng FBS (`tool_fe`):
+- Trước: `processOrdersBatch` tự đưa đơn vào lô ĐANG MỞ cùng kho (`reuse`), chỉ tạo lô mới khi không có → sai theo yêu cầu.
+- Nay: bấm «Đưa N đơn vào lô hàng» mở `SupplyChoiceModal` — chọn «Tạo lô mới» (mặc định; mỗi kho một lô mới) hoặc «Đưa vào lô cũ chưa đóng» + chọn lô đang mở trong danh sách (tên, mã, số đơn, ngày). `SupplyChoice` đi qua `BatchRunSpec` → `BatchRunPanel` → `processOrdersBatch`. Chọn lô cũ mà WB từ chối thì báo lỗi bước «lô», KHÔNG âm thầm tạo lô khác. Lượt tự mở lại khi vào trang (đơn đang xử lý dở) dùng mặc định «tạo lô mới».
+- Test: sửa/thêm 3 test `batchProcess` (mặc định tạo mới, chọn lô cũ, lô cũ bị từ chối) + 2 test `SupplyChoiceModal`; `src/features/orders` 13 pass; `tsc` không thêm lỗi.
+- Chưa kiểm chứng: thao tác thật trên giao diện Marina (chọn lô cũ, tạo lô mới); không đụng nút «Thêm vào lô» ở `FbsSuppliesPanel` (đã có sẵn chọn lô mới/cũ).
+
 ## 2026-12-06 — Tem FBS/FBO: màu và size dài xuống dòng, không còn cắt «…» — ĐÃ DEPLOY FE
 
 - Lỗi: ở `layoutOrder` (`lib/labels/layout.ts`) dòng «Цвет:»/«Размер:» dùng `clip` nên màu dài («темно-синий джинсовый, …») bị cắt bằng «…».
