@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 2026-12-07 — Commit và push code còn lại lên GitHub (theo yêu cầu)
+
+- Commit thêm ở `tool`: `docs/ops/maya-data-fix/rename_short_leggings.php` (script sửa dữ liệu Maya, lưu lại; KHÔNG chạy lại).
+- Push `master` của `tool`, `tool_fe` và `main` của repo gốc. Các worktree `*_wt` sạch, không có commit chờ push; `token_rotator` không có remote.
+- Cố ý KHÔNG commit: `tool_fe/src/features/ozon-buyout/BuyoutKpiTile.tsx` (không nơi nào import, thiếu kiểu trong `contracts` nên làm lỗi `tsc`/build); `tool/nk_gtin_registration_errors.csv`, `tool/tong-loi.csv` (dữ liệu xuất); `tool/2026-11-02-…​.txt` (nhật ký phiên làm việc).
+- Lưu ý khi deploy lần sau: working tree trên server (`tool_znak/backend`, `frontend`) đang có thay đổi chưa commit do deploy bằng patch/scp, nên `git pull` có thể bị chặn; cần so sánh với `origin` rồi mới dọn. Lần này chưa đụng server.
+
 ## 2026-12-06 — Marina (store 15): kiểm tra KIZ đỏ trên WB + «Đưa vào lô hàng» cho chọn lô (không tự dồn vào lô cũ) — ĐÃ DEPLOY FE
 
 Kiểm tra (CHỈ ĐỌC, DB production) 5 đơn 6437509647, 6438705129, 6438742820, 6438776540, 6438839700:
