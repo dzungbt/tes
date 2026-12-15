@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 2026-12-15 - GS1 RUS: tên chủ shop trong đơn; điều tra gửi email lỗi
+
+- **Tên trong đơn/thư**: trước đây dùng tên shop (vd «DK ATELIER»). Nay người nộp đơn = tên chủ shop: mặc định lấy từ Честный ЗНАК (`/participants` → `name`, bỏ «ИП», viết hoa chữ đầu; không có thì `chief`); không có phiên НК thì ô «Tên chủ shop» để trống và dùng «Họ tên người ký» (BE `validated()` fallback, FE cũng fallback). ИП (ИНН 12 số) ghi «Индивидуальный предприниматель <họ tên>» (`Gs1PrefixLetter::ownerName/applicant`). Ô tên không còn bắt buộc; i18n en/ru/zh.
+- **Email không gửi được - nguyên nhân (đọc `gs1_requests` trên server)**: các đơn #14-#17 (28/11-15/12) đều `failed` với SMTP `535 Authentication Failed for support@vietmarket.global` (GoDaddy `smtpout.secureserver.net:587`); đơn #13 (18/11) gửi được. Tức mật khẩu/tài khoản SMTP trong `.env` server đã bị từ chối (đổi mật khẩu hoặc tài khoản bị khoá). **Chưa sửa được**: cần mật khẩu SMTP đúng (hoặc tài khoản khác) do chủ dự án cung cấp, đặt vào `MAIL_PASSWORD` của `.env` server rồi `config:clear` + restart queue.
+- Thông báo lỗi 422 khi gửi giờ giải thích rõ lỗi 535 và hướng dẫn tải PDF gửi tay.
+- Đã kiểm chứng: `php artisan test tests/Feature/Gs1` 9 pass (thêm test tên chủ shop); `tsc`, `eslint` sạch. Đã deploy BE (3 file, copy trực tiếp, chưa push git) và FE (build docker). Chưa kiểm: gửi mail thật tới GS1, mở UI thật.
+- **Cập nhật cùng ngày**: chủ dự án cung cấp mật khẩu SMTP mới; đã kiểm tra đăng nhập GoDaddy (235 OK), cập nhật `MAIL_PASSWORD` trong `.env` server (sao lưu `.env.bak-mailpw-20261215`), `config:clear`, restart `tool-znak-queue`; Laravel gửi mail thử tới hộp thư chủ dự án báo thành công (chưa xác nhận đã nhận thư). Chưa thử gửi đơn thật tới GS1; mật khẩu đã lộ trong chat nên nên đổi lại. Mật khẩu chỉ nằm ở `.env` server.
+
 ## 2026-12-12 (tối) — «Đưa vào lô» đồng bộ lại với WB ngay sau khi thêm (ĐÃ deploy BE)
 
 - Theo yêu cầu: sau khi thêm đơn vào lô, hệ thống chủ động đọc lại WB (`GET supplies/{id}/order-ids` cho các lô đang mở, qua `WbOrderSyncService::reconcileSupplyOrders($store,$client,true)`) và ghi `supply_id` theo WB. Đơn nào WB đang xếp ở lô khác thì kết quả trả `ok=false` kèm «WB đang xếp đơn này ở lô X…» (DB đã theo WB). Lỗi đọc WB chỉ ghi log `reconcile_after_add_failed`, không làm hỏng việc thêm đơn.
